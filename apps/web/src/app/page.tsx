@@ -2,6 +2,7 @@ import { LandingNav } from "@/components/landing/LandingNav";
 import { HeroSection } from "@/components/landing/HeroSection";
 import { ValueStrip } from "@/components/landing/ValueStrip";
 import { HowItWorks } from "@/components/landing/HowItWorks";
+import { DemoVideo } from "@/components/landing/DemoVideo";
 import { ProductExperience } from "@/components/landing/ProductExperience";
 import { TenantExperience } from "@/components/landing/TenantExperience";
 import { LandlordReview } from "@/components/landing/LandlordReview";
@@ -18,6 +19,7 @@ export default function LandingPage() {
         <HeroSection />
         <ValueStrip />
         <HowItWorks />
+        <DemoVideo />
         <ProductExperience />
         <TenantExperience />
         <LandlordReview />
