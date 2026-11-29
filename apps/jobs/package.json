@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@google/genai": "^3.6.1",
     "@inspectai/contracts": "workspace:*",
     "@inspectai/domain": "workspace:*",
     "@inspectai/storage": "workspace:*",

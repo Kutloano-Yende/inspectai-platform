@@ -135,8 +135,8 @@ describe("StubConditionAnalysisProvider (determinism + schema shape)", () => {
       inspectionId: "insp-1",
       plan: defaultMoveOutPlan(),
       evidence: [
-        { id: "ev-1", checkpointId: "cp-1", kind: "PHOTO", contentSha256: "a".repeat(64), capturedAt: "2026-09-12T10:00:00.000Z" },
-        { id: "ev-2", checkpointId: "cp-2", kind: "PHOTO", contentSha256: "b".repeat(64), capturedAt: "2026-09-12T10:01:00.000Z" },
+        { id: "ev-1", checkpointId: "cp-1", kind: "PHOTO", contentSha256: "a".repeat(64), capturedAt: "2026-09-12T10:00:00.000Z", storageKey: "org/x/ev-1.jpg" },
+        { id: "ev-2", checkpointId: "cp-2", kind: "PHOTO", contentSha256: "b".repeat(64), capturedAt: "2026-09-12T10:01:00.000Z", storageKey: "org/x/ev-2.jpg" },
       ],
     };
     const a = await provider.analyze(input);
@@ -154,7 +154,7 @@ describe("StubConditionAnalysisProvider (determinism + schema shape)", () => {
     const out = await provider.analyze({
       inspectionId: "insp-1",
       plan: defaultMoveOutPlan(),
-      evidence: [{ id: "ev-9", checkpointId: "cp-1", kind: "PHOTO", contentSha256: "a".repeat(64), capturedAt: "2026-09-12T10:00:00.000Z" }],
+      evidence: [{ id: "ev-9", checkpointId: "cp-1", kind: "PHOTO", contentSha256: "a".repeat(64), capturedAt: "2026-09-12T10:00:00.000Z", storageKey: "org/x/ev-9.jpg" }],
     });
     expect(out.findings.length).toBe(1);
     expect(out.findings[0]!.evidenceIds).toEqual(["ev-9"]);

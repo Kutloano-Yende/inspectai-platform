@@ -209,6 +209,14 @@ the day-to-day development environment.
 |----------|----------|---------|-------|
 | `NEXT_PUBLIC_API_URL` | ✅ | `https://api.example.com/api/v1` | Public API endpoint URL |
 
+### Jobs Worker Only
+
+| Variable | Required | Example | Notes |
+|----------|----------|---------|-------|
+| `AI_PROVIDER` | ❌ | `gemini` | Selects the condition-analysis provider. Omitted or any value other than `gemini` keeps the Phase-1 `StubConditionAnalysisProvider` (no external calls, deterministic). |
+| `GEMINI_API_KEY` | Only if `AI_PROVIDER=gemini` | `AIza...` | Google AI Studio API key (free tier). Worker throws on startup if `AI_PROVIDER=gemini` is set without this. |
+| `GEMINI_MODEL` | ❌ | `gemini-2.5-flash` | Defaults to `gemini-2.5-flash`. Use a Flash model, not Pro — Pro's free-tier quota is far smaller. |
+
 ### Social Sign-In (optional — API Server Only)
 
 Each provider's button on `/login` and `/signup` checks `GET /auth/providers` at runtime and stays a disabled "Coming soon" until all of that provider's variables below are set. None are required to deploy.

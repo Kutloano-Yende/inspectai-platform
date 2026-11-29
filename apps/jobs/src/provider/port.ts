@@ -15,6 +15,7 @@ export interface AnalysisInput {
     kind: string; // PHOTO | VIDEO
     contentSha256: string;
     capturedAt: string; // ISO
+    storageKey: string; // private bucket key; providers that need image bytes fetch via S3Storage
   }>;
 }
 

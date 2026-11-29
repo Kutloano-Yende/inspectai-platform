@@ -2,15 +2,31 @@ import { createServer } from "node:http";
 import { Worker } from "bullmq";
 import { Redis } from "ioredis";
 import { PrismaClient } from "@prisma/client";
+import { GoogleGenAI } from "@google/genai";
 import { S3Storage } from "@inspectai/storage";
 import { ANALYSIS_QUEUE_NAME, REPORT_QUEUE_NAME } from "@inspectai/contracts";
 import { StubConditionAnalysisProvider } from "./provider/stub.js";
+import { GeminiConditionAnalysisProvider } from "./provider/gemini.js";
+import type { ConditionAnalysisProvider } from "./provider/port.js";
 import { processAnalysisJob } from "./analysis/analysis.worker.js";
 import { processReportJob } from "./report/report.worker.js";
 import { parseAnalysisPayload, parseReportPayload } from "./payloads.js";
 
 export function createConnection(): Redis {
   return new Redis(process.env.REDIS_URL ?? "redis://localhost:6379", { maxRetriesPerRequest: null });
+}
+
+/**
+ * AI_PROVIDER=gemini switches the condition-analysis provider from the Phase-1
+ * stub to the real Gemini vision model (GEMINI_API_KEY required in that case).
+ * Default stays "stub" so an unconfigured deploy never silently calls out.
+ */
+function createProvider(storage: S3Storage, evidenceBucket: string): ConditionAnalysisProvider {
+  if (process.env.AI_PROVIDER !== "gemini") return new StubConditionAnalysisProvider();
+
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new Error("AI_PROVIDER=gemini requires GEMINI_API_KEY");
+  return new GeminiConditionAnalysisProvider(new GoogleGenAI({ apiKey }), storage, evidenceBucket);
 }
 
 export function startWorkers(): { analysis: Worker; report: Worker; connection: Redis } {
@@ -22,10 +38,12 @@ export function startWorkers(): { analysis: Worker; report: Worker; connection: 
     accessKeyId: process.env.S3_ACCESS_KEY ?? "",
     secretAccessKey: process.env.S3_SECRET_KEY ?? "",
   });
+  const evidenceBucket = process.env.S3_EVIDENCE_BUCKET ?? "inspectai-evidence";
+  const provider = createProvider(storage, evidenceBucket);
 
   const analysis = new Worker(
     ANALYSIS_QUEUE_NAME,
-    async (job) => processAnalysisJob({ prisma, provider: new StubConditionAnalysisProvider() }, parseAnalysisPayload(job.data)),
+    async (job) => processAnalysisJob({ prisma, provider }, parseAnalysisPayload(job.data)),
     { connection, concurrency: 1 },
   );
   analysis.on("failed", (job, err) => console.error(`analysis job ${job?.id} failed:`, err));

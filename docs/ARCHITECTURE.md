@@ -170,7 +170,7 @@ Trust in evidence is the product. Therefore:
 
 Positioning: **an advisory analysis subsystem**, clearly bounded.
 
-- **Interface:** one internal `ConditionAnalysisProvider` port in `apps/jobs`. Providers (OpenAI Vision first) implement it. Swap/adding providers (e.g. Rekognition for pre-filtering) touches nothing else.
+- **Interface:** one internal `ConditionAnalysisProvider` port in `apps/jobs`. `StubConditionAnalysisProvider` (deterministic, no external calls) is the default; `GeminiConditionAnalysisProvider` (Google Gemini Flash — free-tier vision model) is the first real implementation, selected via `AI_PROVIDER=gemini` (see `docs/DEPLOYMENT.md`). Swap/adding providers touches nothing else behind the port.
 - **Pipeline (async, queue-driven, target <60s per SRS):**
   1. Trigger: inspection SUBMITTED.
   2. Pre-flight: image quality assessment, duplicate detection, missing-angle detection (per SRS §11) — these are deterministic checks where possible, model-assisted otherwise.

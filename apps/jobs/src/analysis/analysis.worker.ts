@@ -56,6 +56,7 @@ async function runAnalysis(deps: AnalysisWorkerDeps, payload: AnalysisJobPayload
       kind: e.kind,
       contentSha256: e.contentSha256,
       capturedAt: e.capturedAt.toISOString(),
+      storageKey: e.storageKey,
     })),
   };
 
