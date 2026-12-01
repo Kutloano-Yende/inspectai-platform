@@ -48,11 +48,22 @@ export function useCreateUnit(propertyId: string) {
   });
 }
 
+export interface TenancyInspectionSummary extends Inspection {
+  evidenceCount: number;
+  analysisStatus: string;
+}
+
+export interface TenancyDetail extends Tenancy {
+  unit: { id: string; label: string; bedrooms: number | null; bathrooms: number | null };
+  property: { id: string; displayName: string; addressLine1: string; city: string };
+  invitations: any[];
+  inspections: TenancyInspectionSummary[];
+}
+
 export function useTenancy(id: string) {
   return useQuery({
     queryKey: ["tenancy", id],
-    queryFn: () =>
-      fetchApi<Tenancy & { invitations: any[]; inspections: Inspection[] }>(`/tenancies/${id}`),
+    queryFn: () => fetchApi<TenancyDetail>(`/tenancies/${id}`),
     enabled: !!id,
   });
 }

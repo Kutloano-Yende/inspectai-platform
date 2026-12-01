@@ -47,14 +47,32 @@ export class TenancyService {
   async getTenancy(principal: Principal, id: string) {
     const row = await this.prisma.tenancy.findUnique({
       where: { id },
-      include: { invitations: true, inspections: { orderBy: { createdAt: "desc" } } },
+      include: {
+        unit: { include: { property: true } },
+        invitations: true,
+        inspections: {
+          orderBy: { createdAt: "desc" },
+          include: { analyses: { take: 1, orderBy: { id: "desc" } }, _count: { select: { evidence: true } } },
+        },
+      },
     });
     if (!row) throw new NotFoundError("Tenancy not found");
     this.org.assertMembership(principal, row.organizationId);
     return {
       ...this.mapTenancy(row),
+      unit: { id: row.unit.id, label: row.unit.label, bedrooms: row.unit.bedrooms, bathrooms: row.unit.bathrooms },
+      property: {
+        id: row.unit.property.id,
+        displayName: row.unit.property.displayName,
+        addressLine1: row.unit.property.addressLine1,
+        city: row.unit.property.city,
+      },
       invitations: row.invitations.map(mapInvitation),
-      inspections: row.inspections.map(mapInspection),
+      inspections: row.inspections.map((i: any) => ({
+        ...mapInspection(i),
+        evidenceCount: i._count.evidence,
+        analysisStatus: i.analyses[0]?.status ?? "PENDING",
+      })),
     };
   }
 

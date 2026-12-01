@@ -159,6 +159,20 @@ describe("GET /tenancies/:id", () => {
     expect(res.body.invitations).toHaveLength(1);
   });
 
+  it("includes the unit, property and per-inspection evidence/analysis summary", async () => {
+    const { a, unitId } = await setupUnit();
+    const tenancy = await t.api.post(`/api/v1/units/${unitId}/tenancies`).set("Cookie", a.cookie)
+      .send({ startDate: ISO_NOW }).expect(201);
+    await t.api.post(`/api/v1/tenancies/${tenancy.body.id}/inspections`).set("Cookie", a.cookie)
+      .send({ type: "MOVE_OUT" }).expect(201);
+
+    const res = await t.api.get(`/api/v1/tenancies/${tenancy.body.id}`).set("Cookie", a.cookie).expect(200);
+    expect(res.body.unit).toMatchObject({ id: unitId, label: "Main House" });
+    expect(res.body.property).toMatchObject({ displayName: "24 Oak", city: "Johannesburg" });
+    expect(res.body.inspections).toHaveLength(1);
+    expect(res.body.inspections[0]).toMatchObject({ evidenceCount: 0, analysisStatus: "PENDING" });
+  });
+
   it("404 for another organization's tenancy", async () => {
     const { a, b, unitId } = await setupUnit();
     const tenancy = await t.api.post(`/api/v1/units/${unitId}/tenancies`).set("Cookie", a.cookie)
