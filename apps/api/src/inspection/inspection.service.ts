@@ -2,7 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import type { Queue } from "bullmq";
 import { CreateEvidenceUploadRequest, CommitEvidenceRequest, CreateInspectionRequest, SubmitReviewRequest } from "@inspectai/contracts";
 import { AuditAction, assertTransition, checkSubmissionReadiness, defaultMoveOutPlan, isCaptureFresh, isDuplicateWithinInspection, isQualityAcceptable, InvalidTransitionError } from "@inspectai/domain";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { ANALYSIS_QUEUE, REPORT_QUEUE } from "../queue/tokens.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { AuditService } from "../audit/audit.service.js";
@@ -312,36 +312,46 @@ export class InspectionService {
     const storageKey = `org/${inspection.organizationId}/inspection/${inspection.id}/${dto.checkpointId}/${generateToken().slice(0, 8)}.${this.getExtension(dto.contentType)}`;
     const expiresAt = new Date(Date.now() + EVIDENCE_UPLOAD_TTL_MINUTES * 60_000);
 
-    const evidence = await this.prisma.$transaction(async (tx) => {
-      const ev = await tx.evidence.create({
-        data: {
-          inspectionId: inspection.id,
-          checkpointId: dto.checkpointId,
-          kind: dto.kind,
-          storageKey,
-          contentSha256: dto.contentSha256,
-          bytes: dto.contentLengthBytes,
-          capturedAt: new Date(dto.capturedAt),
-          gps: (dto.gps || null) as unknown as Prisma.InputJsonValue,
-          deviceMetadata: dto.deviceMetadata as unknown as Prisma.InputJsonValue,
-          verification: { freshnessVerified: false, duplicateDetected: false, qualityAcceptable: false, notes: [] },
-        },
+    let evidence;
+    try {
+      evidence = await this.prisma.$transaction(async (tx) => {
+        const ev = await tx.evidence.create({
+          data: {
+            inspectionId: inspection.id,
+            checkpointId: dto.checkpointId,
+            kind: dto.kind,
+            storageKey,
+            contentSha256: dto.contentSha256,
+            bytes: dto.contentLengthBytes,
+            capturedAt: new Date(dto.capturedAt),
+            gps: (dto.gps || null) as unknown as Prisma.InputJsonValue,
+            deviceMetadata: dto.deviceMetadata as unknown as Prisma.InputJsonValue,
+            verification: { freshnessVerified: false, duplicateDetected: false, qualityAcceptable: false, notes: [] },
+          },
+        });
+        // Binds this upload to a single verifiable capture: the nonce must come back
+        // unchanged at commit time, and the ticket can only ever be consumed once.
+        await tx.uploadTicket.create({
+          data: {
+            inspectionId: inspection.id,
+            checkpointId: dto.checkpointId,
+            evidenceId: ev.id,
+            storageKey,
+            nonceHash: sha256(nonce),
+            contentSha256: dto.contentSha256,
+            expiresAt,
+          },
+        });
+        return ev;
       });
-      // Binds this upload to a single verifiable capture: the nonce must come back
-      // unchanged at commit time, and the ticket can only ever be consumed once.
-      await tx.uploadTicket.create({
-        data: {
-          inspectionId: inspection.id,
-          checkpointId: dto.checkpointId,
-          evidenceId: ev.id,
-          storageKey,
-          nonceHash: sha256(nonce),
-          contentSha256: dto.contentSha256,
-          expiresAt,
-        },
-      });
-      return ev;
-    });
+    } catch (err) {
+      // The (inspectionId, contentSha256) unique constraint is the hard backstop for FR-007's
+      // sha256 duplicate-detection guarantee; surface it as a conflict, not a raw 500.
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+        throw new ConflictError("DUPLICATE_EVIDENCE_HASH", "This exact photo has already been submitted for this inspection");
+      }
+      throw err;
+    }
 
     const uploadUrl = await this.storage.presignPut(
       process.env.S3_EVIDENCE_BUCKET ?? "inspectai-evidence",

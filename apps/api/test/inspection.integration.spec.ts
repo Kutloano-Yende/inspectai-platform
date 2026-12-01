@@ -568,8 +568,8 @@ describe("Tenant capture — evidence ticket + commit", () => {
         inspectionId: fx.inspectionId, checkpointId: fx.mandatory[1]!.id, kind: "PHOTO",
         contentSha256: createHash("sha256").update(sameBytes).digest("hex"), contentLengthBytes: sameBytes.length,
         contentType: "image/jpeg", capturedAt: new Date().toISOString(), deviceMetadata: { userAgent: "x" },
-      });
-    expect(ticket.status).toBe(500); // Prisma unique constraint violation surfaces as a 500 today
+      }).expect(409);
+    expect(ticket.body.code).toBe("DUPLICATE_EVIDENCE_HASH");
   });
 
   it("409 when issuing a ticket after the inspection is SUBMITTED", async () => {
